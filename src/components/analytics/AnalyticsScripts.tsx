@@ -7,7 +7,11 @@ import {
   getAnalyticsConsentState,
 } from "@/lib/analytics-client";
 
-const gaMeasurementId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+// NEXT_PUBLIC_GA_ID is handled globally by src/components/GoogleAnalytics.tsx.
+// This legacy consent-driven key is kept only for projects that still use it.
+const gaMeasurementId = process.env.NEXT_PUBLIC_GA_ID
+  ? undefined
+  : process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 const gaServerContainerUrl = process.env.NEXT_PUBLIC_GA_SERVER_CONTAINER_URL;
 const gtmId = process.env.NEXT_PUBLIC_GTM_ID;
 const plausibleDomain = process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN;

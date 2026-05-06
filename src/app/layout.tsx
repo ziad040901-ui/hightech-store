@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./globals.css";
 
+import GoogleAnalytics from "@/components/GoogleAnalytics";
 import HeaderMount from "@/components/HeaderMount";
 import Providers from "@/components/Providers";
 import WebVitalsTracker from "@/components/WebVitalsTracker";
@@ -17,6 +18,7 @@ export default function RootLayout({
   return (
     <html lang="fr" suppressHydrationWarning>
       <body className="antialiased" suppressHydrationWarning>
+        <GoogleAnalytics />
         <Providers>
           <WebVitalsTracker />
           <HeaderMount />

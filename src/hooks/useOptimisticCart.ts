@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { trackAddToCart } from "@/lib/analytics-client";
+import { event as gaEvent } from "@/lib/gtag";
 import type { Product } from "@/lib/store";
 import { useCartStore } from "@/lib/store";
 
@@ -22,6 +23,13 @@ export function useOptimisticCart() {
       const previousCart = useCartStore.getState();
       addItem(product);
       trackAddToCart(product, source);
+      // Example GA4 custom event using the reusable helper from src/lib/gtag.ts.
+      gaEvent({
+        action: "add_to_cart",
+        category: "ecommerce",
+        label: product.name,
+        value: product.price,
+      });
       return { previousCart };
     },
     onError: (_error, _variables, context) => {
