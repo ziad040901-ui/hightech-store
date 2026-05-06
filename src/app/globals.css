@@ -1,0 +1,168 @@
+@import "tailwindcss";
+
+:root {
+  --background: #030915;
+  --foreground: #f8fbff;
+  --surface: rgba(10, 20, 36, 0.86);
+  --surface-strong: rgba(11, 22, 38, 0.96);
+  --surface-soft: rgba(20, 34, 56, 0.72);
+  --line: rgba(148, 163, 184, 0.16);
+  --line-strong: rgba(148, 163, 184, 0.28);
+  --muted: #9daec7;
+  --accent: #63acff;
+  --accent-strong: #2d82ff;
+  --silver: #dce6f5;
+  --ink: #050b13;
+  --shadow-premium: 0 30px 90px rgba(2, 6, 23, 0.42);
+  --font-ui: "Avenir Next", "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-ui);
+  --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+}
+
+html {
+  background: var(--background);
+  scroll-behavior: smooth;
+}
+
+body {
+  position: relative;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-ui);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  background-image:
+    radial-gradient(circle at top left, rgba(59, 130, 246, 0.2), transparent 24%),
+    radial-gradient(circle at top right, rgba(255, 255, 255, 0.08), transparent 18%),
+    radial-gradient(circle at bottom left, rgba(37, 99, 235, 0.18), transparent 30%),
+    linear-gradient(180deg, #030915 0%, #071121 42%, #0a182b 100%);
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.35;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 120px 120px;
+  mask-image: radial-gradient(circle at center, black 30%, transparent 85%);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+::selection {
+  background: rgba(99, 172, 255, 0.34);
+  color: #ffffff;
+}
+
+img,
+video {
+  display: block;
+  height: auto;
+}
+
+.lux-panel {
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(180deg, rgba(16, 28, 48, 0.92) 0%, rgba(7, 15, 28, 0.9) 100%);
+  box-shadow: var(--shadow-premium);
+  backdrop-filter: blur(18px);
+}
+
+.lux-soft-panel {
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.03) 100%);
+  box-shadow: 0 18px 50px rgba(2, 6, 23, 0.28);
+  backdrop-filter: blur(14px);
+}
+
+.lux-kicker {
+  color: #8ec5ff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+}
+
+.lux-muted {
+  color: var(--muted);
+}
+
+.content-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 1px 1000px;
+}
+
+.lux-login-button {
+  border-color: rgba(103, 232, 249, 0.3) !important;
+  background: rgba(8, 145, 178, 0.22) !important;
+  color: #ecfeff !important;
+  box-shadow: 0 12px 30px rgba(8, 145, 178, 0.18);
+}
+
+.lux-login-button:hover {
+  border-color: rgba(165, 243, 252, 0.5) !important;
+  background: rgba(34, 211, 238, 0.28) !important;
+}
+
+.lux-payment-button {
+  border-color: rgba(110, 231, 183, 0.34) !important;
+  background: rgba(16, 185, 129, 0.24) !important;
+  color: #ecfdf5 !important;
+}
+
+.lux-payment-button:hover {
+  border-color: rgba(167, 243, 208, 0.55) !important;
+  background: rgba(52, 211, 153, 0.32) !important;
+}
+
+a[href="/login"].bg-white,
+a[href="/login"].bg-white:hover {
+  border-color: rgba(103, 232, 249, 0.3) !important;
+  background: rgba(8, 145, 178, 0.22) !important;
+  color: #ecfeff !important;
+  box-shadow: 0 12px 30px rgba(8, 145, 178, 0.18) !important;
+}
+
+a[href="/checkout"].bg-white,
+a[href="/checkout"].bg-white:hover,
+button.bg-white[type="button"],
+button.bg-white:not([type]),
+form button[type="submit"].bg-white,
+form button[type="submit"].bg-white:hover {
+  border-color: rgba(110, 231, 183, 0.34) !important;
+  background: rgba(16, 185, 129, 0.24) !important;
+  color: #ecfdf5 !important;
+}
