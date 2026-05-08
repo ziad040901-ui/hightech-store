@@ -49,49 +49,104 @@ function normalizeObject(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+/**
+ * 📋 SECTION 7 - Custom Analytics Pipeline avec ClickHouse
+ * 
+ * Forward les événements vers ClickHouse si configuré
+ * Sinon fallback gracieux (mémoire continue de fonctionner)
+ * 
+ * Variables d'environnement requises:
+ * - CLICKHOUSE_URL: http://localhost:8123 (ou URL Altinity/ClickHouse Cloud)
+ * - CLICKHOUSE_DATABASE: default (ou autre base)
+ * - CLICKHOUSE_TABLE: analytics_events
+ * - CLICKHOUSE_USERNAME: default (optionnel)
+ * - CLICKHOUSE_PASSWORD: (optionnel)
+ */
 async function forwardEventToClickHouse(event: AnalyticsEventRecord) {
   const host = process.env.CLICKHOUSE_URL;
+  
   if (!host) {
+    if (process.env.NODE_ENV === "development") {
+      console.log("[Analytics] ℹ️  ClickHouse non configuré (CLICKHOUSE_URL absent)");
+    }
     return;
   }
 
   try {
     const table = process.env.CLICKHOUSE_TABLE || "analytics_events";
-    const database = process.env.CLICKHOUSE_DATABASE;
-    const endpoint = new URL(host);
-    endpoint.searchParams.set("query", `INSERT INTO ${table} FORMAT JSONEachRow`);
-
-    if (database) {
-      endpoint.searchParams.set("database", database);
-    }
-
+    const database = process.env.CLICKHOUSE_DATABASE || "default";
     const username = process.env.CLICKHOUSE_USERNAME;
     const password = process.env.CLICKHOUSE_PASSWORD;
+
+    // Construire l'URL ClickHouse avec les paramètres
+    const endpoint = new URL(host);
+    endpoint.searchParams.set("query", `INSERT INTO ${database}.${table} FORMAT JSONEachRow`);
+
+    // Mapper les champs ClickHouse aux champs d'événement
+    const clickhouseEvent = {
+      event_id: event.id,
+      event_name: event.name,
+      timestamp: event.createdAt,
+      user_id: event.params.user_id ? String(event.params.user_id) : null,
+      session_id: event.sessionId,
+      page_url: event.url,
+      path: event.path,
+      variant: event.variant,
+      consent: event.consent,
+      source: event.source,
+      user_agent: event.userAgent,
+      referrer: event.referrer,
+      ip: event.ip,
+      event_params: event.params,
+    };
+
     const headers = new Headers({
       "Content-Type": "application/json",
     });
 
+    // Basic auth si credentials fournies
     if (username && password) {
-      headers.set(
-        "Authorization",
-        `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`
-      );
+      const credentials = `${username}:${password}`;
+      const encoded = Buffer.from(credentials).toString("base64");
+      headers.set("Authorization", `Basic ${encoded}`);
     }
 
-    await fetch(endpoint.toString(), {
+    const response = await fetch(endpoint.toString(), {
       method: "POST",
       headers,
-      body: `${JSON.stringify(event)}\n`,
+      body: `${JSON.stringify(clickhouseEvent)}\n`,
       cache: "no-store",
     });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(
+        `[Analytics] ❌ ClickHouse error (${response.status}):`,
+        errorText.substring(0, 200)
+      );
+      return;
+    }
+
+    if (process.env.NODE_ENV === "development") {
+      console.log(`[Analytics] ✅ Event forwarded to ClickHouse: ${event.name}`);
+    }
   } catch (error) {
-    console.error("Impossible de forwarder l'evenement analytics vers ClickHouse.", error);
+    console.error("[Analytics] ⚠️  ClickHouse connection error:", error instanceof Error ? error.message : error);
+    // Non-fatal: l'application continue même si ClickHouse n'est pas disponible
   }
 }
 
+/**
+ * 📋 SECTION 7 - Forward vers Google Analytics 4 (optionnel)
+ * Variables d'environnement:
+ * - GA4_MEASUREMENT_ID: Measurement ID (ex: G-XXXXXXXX)
+ * - GA4_API_SECRET: Secret pour l'API Measurement Protocol
+ */
 async function forwardEventToGA4(event: AnalyticsEventRecord) {
   const measurementId =
-    process.env.GA4_MEASUREMENT_ID || process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
+    process.env.GA4_MEASUREMENT_ID ||
+    process.env.NEXT_PUBLIC_GA4_ID ||
+    process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
   const apiSecret = process.env.GA4_API_SECRET;
 
   if (!measurementId || !apiSecret) {
@@ -125,7 +180,7 @@ async function forwardEventToGA4(event: AnalyticsEventRecord) {
       ],
     };
 
-    await fetch(endpoint.toString(), {
+    const response = await fetch(endpoint.toString(), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -133,8 +188,17 @@ async function forwardEventToGA4(event: AnalyticsEventRecord) {
       body: JSON.stringify(payload),
       cache: "no-store",
     });
+
+    if (!response.ok) {
+      console.warn(`[Analytics] GA4 error (${response.status}): ${event.name}`);
+      return;
+    }
+
+    if (process.env.NODE_ENV === "development") {
+      console.log(`[Analytics] ✅ GA4 event: ${event.name}`);
+    }
   } catch (error) {
-    console.error("Impossible de forwarder l'evenement analytics vers GA4.", error);
+    console.warn("[Analytics] ⚠️  GA4 error:", error instanceof Error ? error.message : error);
   }
 }
 
@@ -155,13 +219,18 @@ export async function recordAnalyticsEvent(input: AnalyticsEventInput) {
     createdAt: toIsoDate(),
   };
 
+  // Stocker en mémoire (toujours actif)
   analyticsEvents.unshift(event);
   if (analyticsEvents.length > MAX_ANALYTICS_EVENTS) {
     analyticsEvents.length = MAX_ANALYTICS_EVENTS;
   }
 
-  await forwardEventToClickHouse(event);
-  await forwardEventToGA4(event);
+  // Envoyer vers les services externes (async, non-blocking)
+  await Promise.all([
+    forwardEventToClickHouse(event),
+    forwardEventToGA4(event),
+  ]);
+
   return event;
 }
 

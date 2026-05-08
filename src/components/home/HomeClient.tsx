@@ -5,11 +5,17 @@ import Image from "next/image";
 import ProductCard from "@/components/ProductCard";
 import TrackEventOnMount from "@/components/analytics/TrackEventOnMount";
 import NewsletterSignup from "@/components/home/NewsletterSignup";
+import PersonalizedSection from "@/components/home/PersonalizedSection";
 import { trackCtaClick } from "@/lib/analytics-client";
 import {
   HOME_EXPERIMENT_NAME,
   type HomeVariant,
 } from "@/lib/experiments";
+import {
+  DEFAULT_PERSONALIZATION_CONTEXT,
+  getRecommendedProducts,
+  type PersonalizationContext,
+} from "@/lib/personalization";
 import { products } from "@/lib/products";
 import { motion } from "framer-motion";
 
@@ -66,13 +72,24 @@ const variantContent: Record<
 type HomeClientProps = {
   variant?: HomeVariant;
   trackExperiment?: boolean;
+  personalization?: PersonalizationContext;
 };
 
 export default function HomeClient({
   variant = "a",
   trackExperiment = false,
+  personalization = DEFAULT_PERSONALIZATION_CONTEXT,
 }: HomeClientProps) {
   const content = variantContent[variant];
+  const personalizedHeroProduct = getRecommendedProducts(personalization, 1)[0] ?? heroProduct;
+  const heroCopy = personalization.preferredCategory
+    ? {
+        badge: `${content.badge} - ${personalization.preferredCategory}`,
+        title: `A curated ${personalization.preferredCategory.toLowerCase()} selection for your next visit.`,
+        description:
+          "This hero is personalized at the Edge from your category preference, viewed products, device type and visitor segment.",
+      }
+    : content;
 
   return (
     <main className="overflow-hidden bg-transparent text-white">
@@ -104,7 +121,7 @@ export default function HomeClient({
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: 0.2 }}
               >
-                {content.badge}
+                {heroCopy.badge}
               </motion.span>
               <motion.h1
                 className="mt-6 max-w-4xl text-5xl font-semibold tracking-tight text-white sm:text-6xl lg:text-7xl"
@@ -112,7 +129,7 @@ export default function HomeClient({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.4, duration: 0.8 }}
               >
-                {content.title}
+                {heroCopy.title}
               </motion.h1>
               <motion.p
                 className="mt-6 max-w-2xl text-lg leading-8 text-slate-300"
@@ -120,7 +137,7 @@ export default function HomeClient({
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.6, duration: 0.6 }}
               >
-                {content.description}
+                {heroCopy.description}
               </motion.p>
 
               <motion.div
@@ -154,7 +171,7 @@ export default function HomeClient({
                       test_name: trackExperiment ? HOME_EXPERIMENT_NAME : null,
                     })
                   }
-                  className="inline-flex items-center justify-center rounded-full bg-white px-8 py-4 text-base font-semibold text-slate-950 shadow-[0_18px_45px_rgba(255,255,255,0.18)] transition duration-300 hover:-translate-y-0.5 hover:bg-slate-100"
+                  className="inline-flex items-center justify-center rounded-full border border-cyan-300/30 bg-cyan-500 px-8 py-4 text-base font-semibold text-white shadow-[0_18px_45px_rgba(6,182,212,0.24)] transition-all duration-300 hover:-translate-y-0.5 hover:border-cyan-200/50 hover:bg-cyan-400 hover:shadow-[0_22px_55px_rgba(34,211,238,0.28)]"
                 >
                   {content.primaryCta}
                 </Link>
@@ -208,8 +225,8 @@ export default function HomeClient({
                 >
                   <div className="relative h-[460px] w-full">
                     <Image
-                      src={heroProduct.imageUrl}
-                      alt={heroProduct.name}
+                      src={personalizedHeroProduct.imageUrl}
+                      alt={personalizedHeroProduct.name}
                       fill
                       className="object-cover"
                       priority
@@ -226,19 +243,21 @@ export default function HomeClient({
                 >
                   <div className="rounded-[1.75rem] border border-white/10 bg-white/[0.04] p-6">
                     <span className="text-xs uppercase tracking-[0.4em] text-sky-300">Flagship drop</span>
-                    <h2 className="mt-3 text-3xl font-semibold text-white">{heroProduct.name}</h2>
-                    <p className="mt-3 text-slate-300">{heroProduct.description}</p>
+                    <h2 className="mt-3 text-3xl font-semibold text-white">
+                      {personalizedHeroProduct.name}
+                    </h2>
+                    <p className="mt-3 text-slate-300">{personalizedHeroProduct.description}</p>
                   </div>
                   <div className="flex flex-col justify-between rounded-[1.75rem] border border-white/10 bg-[#06101d] p-6">
                     <span className="text-sm uppercase tracking-[0.32em] text-slate-400">Now available</span>
                     <span className="mt-6 text-4xl font-bold text-white">
-                      {heroProduct.price.toLocaleString("fr-FR", {
+                      {personalizedHeroProduct.price.toLocaleString("fr-FR", {
                         style: "currency",
                         currency: "EUR",
                       })}
                     </span>
                     <Link
-                      href={`/products/${heroProduct.id}`}
+                      href={`/products/${personalizedHeroProduct.id}`}
                       className="mt-6 inline-flex items-center justify-center rounded-full bg-sky-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-sky-400"
                     >
                       Voir l&apos;offre
@@ -250,6 +269,8 @@ export default function HomeClient({
           </motion.div>
         </div>
       </section>
+
+      <PersonalizedSection context={personalization} />
 
       <section className="content-auto container mx-auto px-4 py-16 lg:py-24">
         <motion.div

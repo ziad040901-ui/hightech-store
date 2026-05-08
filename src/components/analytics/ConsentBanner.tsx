@@ -45,7 +45,7 @@ export default function ConsentBanner() {
           <button
             type="button"
             onClick={() => {
-              setAnalyticsConsentState("granted");
+              setAnalyticsConsentState("accepted");
               setVisible(false);
             }}
             className="rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"

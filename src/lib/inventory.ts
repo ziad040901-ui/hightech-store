@@ -1,6 +1,13 @@
 import { EventEmitter } from "events";
 import { getProductSku } from "@/lib/catalog";
 import { products } from "@/lib/products";
+import {
+  getInventoryStockKey,
+  redisGetNumber,
+  redisIncrementBy,
+  redisReserveStockLua,
+  redisSetNumber,
+} from "@/lib/redis";
 
 export type InventoryRecord = {
   sku: string;
@@ -64,15 +71,16 @@ async function withSkuLock<T>(sku: string, operation: () => Promise<T>) {
   const nextLock = new Promise<void>((resolve) => {
     releaseLock = resolve;
   });
+  const queuedLock = previousLock.then(() => nextLock);
 
-  skuLocks.set(sku, previousLock.then(() => nextLock));
+  skuLocks.set(sku, queuedLock);
   await previousLock;
 
   try {
     return await operation();
   } finally {
     releaseLock();
-    if (skuLocks.get(sku) === nextLock) {
+    if (skuLocks.get(sku) === queuedLock) {
       skuLocks.delete(sku);
     }
   }
@@ -83,6 +91,10 @@ function emitInventoryEvent(type: string, payload: Record<string, unknown>) {
     ...payload,
     timestamp: nowIso(),
   });
+}
+
+function logLowStockAlert(record: InventoryRecord) {
+  console.warn(`[Inventory] Low stock alert: ${record.sku} (${record.availableQty} remaining)`);
 }
 
 function markUpdated(record: InventoryRecord) {
@@ -102,6 +114,7 @@ async function maybeTriggerLowStockFlow(record: InventoryRecord) {
     const cooldownUntil = lowStockAlertCooldown.get(record.sku) ?? 0;
     if (cooldownUntil <= nowMs()) {
       lowStockAlertCooldown.set(record.sku, nowMs() + 24 * 60 * 60 * 1000);
+      logLowStockAlert(record);
       emitInventoryEvent("stock:low", {
         sku: record.sku,
         qty: record.availableQty,
@@ -144,7 +157,18 @@ export function getOpenPurchaseOrders() {
 }
 
 export async function getStock(sku: string) {
-  return inventoryStore.get(sku) ?? null;
+  const record = inventoryStore.get(sku);
+  if (!record) {
+    return null;
+  }
+
+  const redisQty = await redisGetNumber(getInventoryStockKey(sku));
+  if (redisQty !== null && Number.isFinite(redisQty)) {
+    record.availableQty = Math.max(0, Math.trunc(redisQty));
+    markUpdated(record);
+  }
+
+  return record;
 }
 
 export async function reserveStock(sku: string, quantity: number, orderId?: string) {
@@ -154,11 +178,32 @@ export async function reserveStock(sku: string, quantity: number, orderId?: stri
       throw new Error(`SKU inconnu: ${sku}`);
     }
 
-    if (record.availableQty < quantity) {
+    const stockKey = getInventoryStockKey(sku);
+    const redisQty = await redisGetNumber(stockKey);
+    if (redisQty === null) {
+      await redisSetNumber(stockKey, record.availableQty);
+    }
+
+    const redisReserved = await redisReserveStockLua(stockKey, quantity);
+    if (redisReserved === false) {
       throw new Error(`Stock insuffisant pour ${sku}`);
     }
 
-    record.availableQty -= quantity;
+    if (redisReserved === true) {
+      console.info(`[Inventory] Redis Lua reservation success: ${sku} x${quantity}`);
+      const remainingQty = await redisGetNumber(stockKey);
+      record.availableQty =
+        remainingQty !== null && Number.isFinite(remainingQty)
+          ? Math.max(0, Math.trunc(remainingQty))
+          : Math.max(0, record.availableQty - quantity);
+    } else {
+      if (record.availableQty < quantity) {
+        throw new Error(`Stock insuffisant pour ${sku}`);
+      }
+
+      record.availableQty -= quantity;
+    }
+
     record.reservedQty += quantity;
     markUpdated(record);
 
@@ -182,7 +227,11 @@ export async function releaseStock(sku: string, quantity: number) {
       throw new Error(`SKU inconnu: ${sku}`);
     }
 
-    record.availableQty += quantity;
+    const redisQty = await redisIncrementBy(getInventoryStockKey(sku), quantity);
+    record.availableQty =
+      redisQty !== null && Number.isFinite(redisQty)
+        ? Math.max(0, Math.trunc(redisQty))
+        : record.availableQty + quantity;
     record.reservedQty = Math.max(0, record.reservedQty - quantity);
     markUpdated(record);
 

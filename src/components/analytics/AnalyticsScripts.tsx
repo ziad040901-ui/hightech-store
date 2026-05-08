@@ -13,7 +13,8 @@ const gaMeasurementId = process.env.NEXT_PUBLIC_GA_ID
   ? undefined
   : process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 const gaServerContainerUrl = process.env.NEXT_PUBLIC_GA_SERVER_CONTAINER_URL;
-const gtmId = process.env.NEXT_PUBLIC_GTM_ID;
+// NEXT_PUBLIC_GTM_ID is handled globally by src/components/GoogleTagManager.tsx.
+const gtmId = undefined;
 const plausibleDomain = process.env.NEXT_PUBLIC_PLAUSIBLE_DOMAIN;
 const plausibleSrc = process.env.NEXT_PUBLIC_PLAUSIBLE_SRC || "https://plausible.io/js/script.js";
 const matomoUrl = process.env.NEXT_PUBLIC_MATOMO_URL;

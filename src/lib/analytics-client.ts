@@ -5,8 +5,14 @@ import {
   PRODUCT_LAYOUT_EXPERIMENT_NAME,
   PRODUCT_LAYOUT_VARIANT_COOKIE,
 } from "@/lib/experiments";
+import {
+  ANALYTICS_CONSENT_ACCEPTED,
+  ANALYTICS_CONSENT_DENIED,
+  hasAnalyticsConsent,
+  readAnalyticsConsentValue,
+  writeAnalyticsConsentValue,
+} from "@/lib/analytics-consent";
 
-export const ANALYTICS_CONSENT_COOKIE = "analytics-consent";
 export const ANALYTICS_CONSENT_EVENT = "analytics:consent-changed";
 export const ANALYTICS_SESSION_STORAGE_KEY = "analytics-session-id";
 
@@ -137,25 +143,30 @@ export function getAnalyticsConsentState(): AnalyticsConsentState {
     return "unknown";
   }
 
-  const stored =
-    readCookie(ANALYTICS_CONSENT_COOKIE) ||
-    window.localStorage.getItem(ANALYTICS_CONSENT_COOKIE);
+  const stored = readAnalyticsConsentValue();
 
-  if (stored === "granted" || stored === "denied") {
-    return stored;
+  if (hasAnalyticsConsent()) {
+    return "granted";
+  }
+
+  if (stored === ANALYTICS_CONSENT_DENIED) {
+    return "denied";
   }
 
   return "unknown";
 }
 
-export function setAnalyticsConsentState(nextState: "granted" | "denied") {
+export function setAnalyticsConsentState(nextState: "accepted" | "granted" | "denied") {
   if (typeof window === "undefined") {
     return;
   }
 
-  writeCookie(ANALYTICS_CONSENT_COOKIE, nextState, 180 * 24 * 60 * 60);
-  window.localStorage.setItem(ANALYTICS_CONSENT_COOKIE, nextState);
-  window.dispatchEvent(new CustomEvent(ANALYTICS_CONSENT_EVENT, { detail: nextState }));
+  const storedState =
+    nextState === "denied" ? ANALYTICS_CONSENT_DENIED : ANALYTICS_CONSENT_ACCEPTED;
+  const normalizedState = storedState === ANALYTICS_CONSENT_DENIED ? "denied" : "granted";
+
+  writeAnalyticsConsentValue(storedState);
+  window.dispatchEvent(new CustomEvent(ANALYTICS_CONSENT_EVENT, { detail: normalizedState }));
 }
 
 export function getAnalyticsSessionId() {

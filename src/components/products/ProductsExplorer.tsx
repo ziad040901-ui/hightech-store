@@ -9,7 +9,8 @@ import {
   trackViewItemList,
 } from "@/lib/analytics-client";
 import ProductCard from "@/components/ProductCard";
-import type { CatalogProduct, PaginatedProductsResult, ProductSort } from "@/lib/product-catalog";
+import VisualSearch from "@/components/visual-search/VisualSearch";
+import type { ProductWithSearch, PaginatedProductsResult, ProductSort } from "@/lib/product-catalog";
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -110,7 +111,7 @@ export default function ProductsExplorer({
       : undefined,
   });
 
-  const visibleProducts = useMemo<CatalogProduct[]>(
+  const visibleProducts = useMemo<ProductWithSearch[]>(
     () => query.data?.pages.flatMap((page) => page.products) ?? [],
     [query.data]
   );
@@ -229,9 +230,20 @@ export default function ProductsExplorer({
                 }
                 className="w-full rounded-full border border-white/10 bg-[#030915] px-5 py-4 text-white focus:border-sky-400/60 focus:outline-none"
               >
-                <option value="name">Trier par nom</option>
-                <option value="price-low">Prix croissant</option>
-                <option value="price-high">Prix decroissant</option>
+                {deferredSearch ? (
+                  <>
+                    <option value="relevance">Par pertinence</option>
+                    <option value="name">Trier par nom</option>
+                    <option value="price-low">Prix croissant</option>
+                    <option value="price-high">Prix decroissant</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="name">Trier par nom</option>
+                    <option value="price-low">Prix croissant</option>
+                    <option value="price-high">Prix decroissant</option>
+                  </>
+                )}
               </select>
             </div>
 
@@ -306,6 +318,8 @@ export default function ProductsExplorer({
           </div>
         </motion.section>
 
+        <VisualSearch />
+
         <div className="mb-6 mt-8 flex items-center justify-between gap-4">
           <p className="text-slate-300">
             {summary.total} produit{summary.total > 1 ? "s" : ""} trouve{summary.total > 1 ? "s" : ""}
@@ -317,6 +331,56 @@ export default function ProductsExplorer({
             </div>
           )}
         </div>
+
+        {/* 📋 SECTION 8.3 - Search Correction Suggestion */}
+        {(summary.searchCorrection || summary.searchSuggestions?.length) && deferredSearch && (
+          <motion.div
+            className="mb-6 rounded-[1.6rem] border border-amber-500/40 bg-amber-500/10 p-4"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
+          >
+            {summary.searchCorrection ? (
+              <>
+                <p className="text-sm text-amber-200">
+                  Did you mean{" "}
+                  <span className="font-semibold">"{summary.searchCorrection.corrected}"</span>
+                  {" "}instead of{" "}
+                  <span className="font-semibold">"{summary.searchCorrection.original}"</span>
+                  {" "}?
+                </p>
+                <button
+                  onClick={() => {
+                    startTransition(() => setSearchTerm(summary.searchCorrection!.corrected));
+                  }}
+                  className="mt-2 inline-block rounded-full bg-amber-500/20 px-4 py-2 text-sm font-medium text-amber-200 transition hover:bg-amber-500/30"
+                >
+                  Apply correction ({Math.round(summary.searchCorrection.confidence * 100)}%)
+                </button>
+              </>
+            ) : null}
+
+            {summary.searchSuggestions?.length ? (
+              <div className={summary.searchCorrection ? "mt-4" : ""}>
+                <p className="text-xs uppercase tracking-[0.24em] text-amber-300/80">
+                  Suggestions
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {summary.searchSuggestions.map((suggestion) => (
+                    <button
+                      key={suggestion.term}
+                      type="button"
+                      onClick={() => startTransition(() => setSearchTerm(suggestion.term))}
+                      className="rounded-full border border-amber-300/20 bg-amber-400/10 px-3 py-2 text-xs font-semibold text-amber-100 transition hover:bg-amber-400/20"
+                    >
+                      {suggestion.term} - {Math.round(suggestion.confidence * 100)}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </motion.div>
+        )}
 
         {query.isError ? (
           <div className="rounded-[2rem] border border-red-500/30 bg-red-500/10 p-6 text-red-100">
@@ -336,7 +400,43 @@ export default function ProductsExplorer({
               animate="visible"
             >
               {visibleProducts.map((product, index) => (
-                <motion.div key={`${product.id}-${index}`} variants={itemVariants}>
+                <motion.div key={`${product.id}-${index}`} variants={itemVariants} className="relative">
+                  {/* 📋 SECTION 8.3 - Search score and match type badge */}
+                  {product.searchScore !== undefined && deferredSearch && (
+                    <div className="absolute top-3 right-3 z-10 flex gap-2">
+                      <div className="rounded-lg bg-sky-500/20 px-2 py-1 text-xs font-semibold text-sky-200 backdrop-blur-sm">
+                        {Math.round(product.searchScore * 100)}%
+                      </div>
+                      {product.matchType && (
+                        <div className={`rounded-lg px-2 py-1 text-xs font-medium backdrop-blur-sm ${
+                          product.matchType === "exact-name"
+                            ? "bg-green-500/20 text-green-200"
+                            : product.matchType === "start-name"
+                            ? "bg-cyan-500/20 text-cyan-200"
+                            : product.matchType === "contains-name"
+                            ? "bg-indigo-500/20 text-indigo-200"
+                            : product.matchType === "fuzzy-name"
+                            ? "bg-blue-500/20 text-blue-200"
+                            : "bg-slate-500/20 text-slate-200"
+                        }`}>
+                          {product.matchType === "exact-name"
+                            ? "Exact"
+                            : product.matchType === "start-name"
+                            ? "Debut"
+                            : product.matchType === "contains-name"
+                            ? "Nom"
+                            : product.matchType === "fuzzy-name"
+                            ? "Similaire"
+                            : "Description"}
+                        </div>
+                      )}
+                      {product.correctedTerm ? (
+                        <div className="rounded-lg bg-amber-500/20 px-2 py-1 text-xs font-medium text-amber-100 backdrop-blur-sm">
+                          {product.correctedTerm}
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
                   <ProductCard {...product} priority={index < 4} />
                 </motion.div>
               ))}

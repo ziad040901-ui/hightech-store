@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { trackAddToCart } from "@/lib/analytics-client";
 import { event as gaEvent } from "@/lib/gtag";
+import { dataLayerPush } from "@/lib/gtm";
 import type { Product } from "@/lib/store";
 import { useCartStore } from "@/lib/store";
 
@@ -29,6 +30,23 @@ export function useOptimisticCart() {
         category: "ecommerce",
         label: product.name,
         value: product.price,
+      });
+      dataLayerPush({
+        event: "add_to_cart",
+        ecommerce: {
+          currency: "EUR",
+          value: product.price,
+          items: [
+            {
+              item_id: String(product.id),
+              item_name: product.name,
+              item_category: product.category,
+              price: product.price,
+              quantity: 1,
+            },
+          ],
+        },
+        source: source || "product_card",
       });
       return { previousCart };
     },

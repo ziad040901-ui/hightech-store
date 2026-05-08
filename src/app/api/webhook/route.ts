@@ -12,6 +12,10 @@ import { stripe, webhookSecret } from "@/lib/stripe";
 export async function POST(request: NextRequest) {
   const signature = request.headers.get("stripe-signature");
   if (!signature || !webhookSecret) {
+    if (!webhookSecret) {
+      console.error("[Stripe] STRIPE_WEBHOOK_SECRET missing");
+    }
+
     return NextResponse.json(
       { error: "Signature Stripe manquante ou secret webhook non configure." },
       { status: 400 }

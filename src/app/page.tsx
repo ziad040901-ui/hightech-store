@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import HomeClient from "@/components/home/HomeClient";
 import { JsonLd } from "@/components/seo/JsonLd";
+import { DEFAULT_PERSONALIZATION_CONTEXT } from "@/lib/personalization";
 import {
   buildBreadcrumbJsonLd,
   buildHomePageMetadata,
@@ -23,7 +24,7 @@ export default function Home() {
           { name: "Accueil", item: siteConfig.siteUrl },
         ])}
       />
-      <HomeClient variant="a" />
+      <HomeClient variant="a" personalization={DEFAULT_PERSONALIZATION_CONTEXT} />
     </>
   );
 }
